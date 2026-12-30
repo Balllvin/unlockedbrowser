@@ -1,0 +1,19 @@
+{
+  "name": "unlockedbrowser",
+  "version": "1.0.0",
+  "description": "Open-source kiosk browser that replaces Respondus LockDown Browser: fullscreen exam shell with navigation allowlist, capture prevention, no lock-in.",
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js"
+  },
+  "bin": {
+    "unlocked": "bin/unlocked"
+  },
+  "keywords": ["lockdown-browser", "respondus", "exam", "kiosk", "electron", "browser"],
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "electron": "^45.8.3"
+  }
+}

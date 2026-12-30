@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+// unlocked — one CLI for everything UnlockedBrowser can do.
+//
+//   unlocked kiosk <url> [--allow o1,o2] [--kiosk]   launch the locked exam kiosk
+//   unlocked unlock all                                 unlock everything (inverse mode)
+//   unlocked status                                       system state
+//   unlocked test                                           full test suite
+//
+// Delegates to unlock/controller.js for the inverse-lockdown engine and to
+// the Electron app for the kiosk. Pure stdlib.
+'use strict';
+
+const { spawn, spawnSync } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+
+const ROOT = path.join(__dirname, '..');
+const CONTROLLER = path.join(ROOT, 'unlock', 'controller.js');
+const ELECTRON = path.join(ROOT, 'node_modules', '.bin', 'electron');
+
+function die(msg, code = 2) {
+  console.error('unlocked:', msg);
+  process.exit(code);
+}
+
+function runController(args) {
+  const r = spawnSync(process.execPath, [CONTROLLER, ...args], { stdio: 'inherit' });
+  process.exit(r.status === null ? 1 : r.status);
+}
+
+function launchKiosk(argv) {
+  const args = ['--no-sandbox'];
+  const urlIdx = argv.indexOf('--url');
+  const url = urlIdx !== -1 ? argv[urlIdx + 1] : null;
+  if (!url) die('kiosk requires --url <exam-url>');
+  args.push(ROOT, '--url', url);
+  for (const flag of ['--kiosk', '--no-copy', '--allow-capture', '--dev', '--stay', '--allow']) {
+    const i = argv.indexOf(flag);
+    if (i !== -1 && flag !== '--allow') args.push(flag);
+    if (i !== -1 && flag === '--allow') args.push(flag, argv[i + 1]);
+  }
+  args.push('--stay');
+  const child = spawn(ELECTRON, args, { stdio: 'inherit', detached: true });
+  child.unref();
+  console.log(`[unlocked] kiosk launched (pid ${child.pid}) -> ${url}`);
+}
+
+const [, , cmd, ...rest] = process.argv;
+
+switch (cmd) {
+  case 'kiosk':
+  case 'lock':
+    launchKiosk(rest);
+    break;
+  case 'unlocked':
+    // The literal inverse: fully unrestricted browser, no lock at all.
+    launchKiosk([...rest, '--unlocked']);
+    break;
+  case 'test':
+    process.exit(spawnSync(process.execPath, [path.join(ROOT, 'test', 'run.js')], { stdio: 'inherit' }).status ?? 1);
+    break;
+  case 'unlock':
+  case 'status':
+  case 'relock':
+  case 'apps':
+  case 'watch':
+    runController(rest);
+    break;
+  case 'help':
+  case '--help':
+  case undefined:
+    console.log(`unlocked — UnlockedBrowser CLI
+
+  unlocked kiosk <url> [--allow o1,o2] [--kiosk]   locked exam kiosk
+  unlocked unlocked <url>                           UNLOCKED: free browser (inverse)
+  unlocked unlock all|status|relock|apps|watch ...  inverse: unlock the computer
+  unlocked test                                      run the test suite
+  unlocked help                                       this message`);
+    break;
+  default:
+    die(`unknown command "${cmd}" (try: unlocked help)`);
+}
